@@ -41,6 +41,7 @@ class Program
             Console.WriteLine("║ 8. Аналітика      — рейтинги та звіти          ║");
             Console.WriteLine("║ 9. Плани лікування — рефлексія, атрибути       ║");
             Console.WriteLine("║ 10. Файли                                      ║");
+            Console.WriteLine("║ 11. Звіти                                      ║");
             Console.WriteLine("║ 0. Вийти                                       ║");
             Console.WriteLine("╚════════════════════════════════════════════════╝");
             Console.Write("Оберіть розділ: ");
@@ -82,6 +83,9 @@ class Program
                     break;
                 case 10:
                     FilesMenu(clinic);
+                    break;
+                case 11:
+                    ReportsMenu(clinic);
                     break;
                 case 0:
                     clinic.Tracker.PrintSummary();
@@ -599,6 +603,65 @@ class Program
                         {
                             Console.WriteLine($"{i + 1}. {array[i].FullName}");
                         }
+                    }
+                    break;
+                case 0:
+                    return;
+            }
+        }
+    }
+
+    private static void ReportsMenu(Clinic clinic)
+    {
+        while (true)
+        {
+            Console.WriteLine("\n── Звіти ───────────────────────");
+            Console.WriteLine("1. Статистика за спеціальностями");
+            Console.WriteLine("2. Найзавантаженіший лікар");
+            Console.WriteLine("3. Пацієнти з кількома візитами");
+            Console.WriteLine("4. Топ-3 лікарів за виручкою");
+            Console.WriteLine("5. Чи є термінові записи");
+            Console.WriteLine("6. Активні спеціальності");
+            Console.WriteLine("7. Виручка по місяцях");
+            Console.WriteLine("0. Назад");
+            Console.Write("Оберіть: ");
+
+            if (!int.TryParse(Console.ReadLine(), out int choice)) continue;
+
+            switch (choice)
+            {
+                case 1:
+                    foreach (SpecialityReport report in clinic.Reports.GetSpecialityStats()) Console.WriteLine(report);
+                    break;
+                case 2:
+                    Console.WriteLine(clinic.Reports.FindBusiestDoctorName() ?? "немає лікарів");
+                    break;
+                case 3:
+                    Console.Write("Мінімальна кількість візитів: ");
+                    if (int.TryParse(Console.ReadLine(), out int minVisits) && minVisits >= 0)
+                    {
+                        foreach (string patientName in clinic.Reports.GetPatientsWithMultipleVisits(minVisits)) Console.WriteLine(patientName);
+                    }
+                    break;
+                case 4:
+                {
+                    int rank = 1;
+                    foreach (DoctorStats doctor in clinic.Reports.GetTopEarners(3))
+                    {
+                        Console.WriteLine($"  {rank++}. {doctor.FullName} — {doctor.TotalRevenue.ToString("F2", CultureInfo.InvariantCulture)} грн");
+                    }
+                    break;
+                }
+                case 5:
+                    Console.WriteLine(clinic.Reports.HasAnyUrgentAppointments() ? "Так" : "Ні");
+                    break;
+                case 6:
+                    foreach (Speciality speciality in clinic.Reports.GetActiveSpecialities()) Console.WriteLine(ClinicFormatter.FormatSpeciality(speciality));
+                    break;
+                case 7:
+                    foreach (var month in clinic.Reports.GetMonthlyRevenue())
+                    {
+                        Console.WriteLine($"{month.Year}/{month.Month.ToString("D2", CultureInfo.InvariantCulture)} — {month.Total.ToString("F2", CultureInfo.InvariantCulture)} грн");
                     }
                     break;
                 case 0:
