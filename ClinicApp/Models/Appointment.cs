@@ -17,6 +17,7 @@ public class Appointment : IPayable, ICancellable, IIdentifiable
     public bool IsPaid { get; private set; }
 
     public bool IsCancelled => Status == AppointmentStatus.Cancelled;
+    public bool IsUpcoming => ScheduledAt > DateTime.Now && Status == AppointmentStatus.Scheduled;
 
     public decimal DiscountMultiplier { get; set; } = 1.0m;
 

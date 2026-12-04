@@ -15,6 +15,7 @@ public class Clinic
     public AnalyticsManager Analytics { get; }
     public ReportManager Reports { get; }
     public TreatmentPlanManager TreatmentPlans { get; }
+    public AppointmentPipeline Pipeline { get; }
     public Utils.ClinicLogger Logger { get; }
     public Utils.ClinicExporter Exporter { get; }
     public Utils.SessionManager Session { get; }
@@ -33,6 +34,7 @@ public class Clinic
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
         Reports = new ReportManager(Appointments, Doctors, Patients);
         TreatmentPlans = new TreatmentPlanManager();
+        Pipeline = new AppointmentPipeline();
         Logger = new Utils.ClinicLogger();
         Exporter = new Utils.ClinicExporter(this);
         Session = new Utils.SessionManager();
