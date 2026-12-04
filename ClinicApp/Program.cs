@@ -5,6 +5,7 @@ using ClinicApp.Enums;
 using ClinicApp.Interfaces;
 using ClinicApp.Comparators;
 using ClinicApp.Utils;
+using ClinicApp.Extensions;
 
 namespace ClinicApp;
 
@@ -42,6 +43,7 @@ class Program
             Console.WriteLine("║ 9. Плани лікування — рефлексія, атрибути       ║");
             Console.WriteLine("║ 10. Файли                                      ║");
             Console.WriteLine("║ 11. Звіти                                      ║");
+            Console.WriteLine("║ 12. Фільтри       — Func, Action, Pipeline     ║");
             Console.WriteLine("║ 0. Вийти                                       ║");
             Console.WriteLine("╚════════════════════════════════════════════════╝");
             Console.Write("Оберіть розділ: ");
@@ -86,6 +88,9 @@ class Program
                     break;
                 case 11:
                     ReportsMenu(clinic);
+                    break;
+                case 12:
+                    FunctionalMenu(clinic);
                     break;
                 case 0:
                     clinic.Tracker.PrintSummary();
@@ -664,6 +669,171 @@ class Program
                         Console.WriteLine($"{month.Year}/{month.Month.ToString("D2", CultureInfo.InvariantCulture)} — {month.Total.ToString("F2", CultureInfo.InvariantCulture)} грн");
                     }
                     break;
+                case 0:
+                    return;
+            }
+        }
+    }
+
+    private static void FunctionalMenu(Clinic clinic)
+    {
+        while (true)
+        {
+            Console.WriteLine("\n── Фільтри ─────────────────────");
+            Console.WriteLine("1. Неоплачені прийоми і їх загальна сума");
+            Console.WriteLine("2. Майбутні записи дорожчі за N грн");
+            Console.WriteLine("3. Повнолітні пацієнти");
+            Console.WriteLine("4. Лікарі з хоч одним записом");
+            Console.WriteLine("5. Термінові і майбутні");
+            Console.WriteLine("6. Термінові або прострочені");
+            Console.WriteLine("7. Дві дії над кожним записом");
+            Console.WriteLine("8. Повний пайплайн: фільтр → дія");
+            Console.WriteLine("0. Назад");
+            Console.Write("Оберіть: ");
+
+            if (!int.TryParse(Console.ReadLine(), out int choice)) continue;
+
+            switch (choice)
+            {
+                case 1:
+                {
+                    Appointment[] unpaid = clinic.Appointments.GetAll().Unpaid().ToArray();
+                    if (unpaid.Length == 0)
+                    {
+                        Console.WriteLine("Неоплачених записів немає.");
+                    }
+                    else
+                    {
+                        foreach (Appointment a in unpaid)
+                        {
+                            Console.WriteLine(a);
+                        }
+                    }
+                    Console.WriteLine($"Загальна сума: {unpaid.TotalCost().ToString("F2", CultureInfo.InvariantCulture)} грн");
+                    break;
+                }
+                case 2:
+                {
+                    Console.Write("Поріг, грн: ");
+                    if (decimal.TryParse(Console.ReadLine(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal minCost))
+                    {
+                        Appointment[] expensive = clinic.Appointments.GetAll().Upcoming().CostAbove(minCost).ToArray();
+                        if (expensive.Length == 0)
+                        {
+                            Console.WriteLine("Записів не знайдено.");
+                        }
+                        else
+                        {
+                            foreach (Appointment a in expensive)
+                            {
+                                Console.WriteLine(a);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        Console.WriteLine("Некоректна сума.");
+                    }
+                    break;
+                }
+                case 3:
+                {
+                    Patient[] adults = clinic.Patients.GetAll().Adults().ToArray();
+                    if (adults.Length == 0)
+                    {
+                        Console.WriteLine("Повнолітніх пацієнтів не знайдено.");
+                    }
+                    else
+                    {
+                        foreach (Patient p in adults)
+                        {
+                            Console.WriteLine(p);
+                        }
+                    }
+                    break;
+                }
+                case 4:
+                {
+                    Doctor[] doctors = clinic.Doctors.GetAll().WithAppointments(clinic.Appointments.GetAll()).ToArray();
+                    if (doctors.Length == 0)
+                    {
+                        Console.WriteLine("Лікарів із записами не знайдено.");
+                    }
+                    else
+                    {
+                        foreach (Doctor d in doctors)
+                        {
+                            Console.WriteLine(d);
+                        }
+                    }
+                    break;
+                }
+                case 5:
+                {
+                    AppointmentFilter filter = new AppointmentFilter()
+                        .Add(a => a is UrgentAppointment)
+                        .And(a => a.IsUpcoming);
+                    Appointment[] results = filter.Apply(clinic.Appointments.GetAll()).ToArray();
+                    if (results.Length == 0)
+                    {
+                        Console.WriteLine("Записів не знайдено.");
+                    }
+                    else
+                    {
+                        foreach (Appointment a in results)
+                        {
+                            Console.WriteLine(a);
+                        }
+                    }
+                    break;
+                }
+                case 6:
+                {
+                    AppointmentFilter filter = new AppointmentFilter()
+                        .Add(a => a is UrgentAppointment)
+                        .Or(a => a.ScheduledAt < DateTime.Now && !a.IsCancelled && !a.IsPaid);
+                    Appointment[] results = filter.Apply(clinic.Appointments.GetAll()).ToArray();
+                    if (results.Length == 0)
+                    {
+                        Console.WriteLine("Записів не знайдено.");
+                    }
+                    else
+                    {
+                        foreach (Appointment a in results)
+                        {
+                            Console.WriteLine(a);
+                        }
+                    }
+                    break;
+                }
+                case 7:
+                {
+                    Appointment[] all = clinic.Appointments.GetAll();
+                    if (all.Length == 0)
+                    {
+                        Console.WriteLine("Записів немає.");
+                        break;
+                    }
+                    AppointmentProcessor processor = new AppointmentProcessor()
+                        .Combine(
+                            a => Console.WriteLine(a),
+                            a => clinic.Logger.LogInfo($"Оброблено запис #{a.Id}: {a.GetDescription()}")
+                        );
+                    processor.Execute(all);
+                    break;
+                }
+                case 8:
+                {
+                    clinic.Pipeline.Reset();
+                    int count = clinic.Pipeline
+                        .Filter(a => !a.IsPaid && !a.IsCancelled)
+                        .Filter(a => a.IsUpcoming)
+                        .Then(a => Console.WriteLine(a))
+                        .Then(a => clinic.Logger.LogInfo($"Pipeline: запис #{a.Id} ({a.GetCost().ToString("F2", CultureInfo.InvariantCulture)} грн)"))
+                        .Execute(clinic.Appointments.GetAll());
+                    Console.WriteLine($"Оброблено: {count} записів.");
+                    break;
+                }
                 case 0:
                     return;
             }
